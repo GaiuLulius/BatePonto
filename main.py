@@ -149,6 +149,33 @@ def _notificar_falha(nome_ponto: str):
     if systray_icon:
         systray_icon.notify(msg, "Erro — Ponto não registrado")
     platform_utils.mostrar_alerta(msg, titulo="Erro — Ponto não registrado")
+    # Email notification (if configured)
+    _enviar_email_alerta(f"Erro ao bater ponto: {nome_ponto}", msg)
+
+def _enviar_email_alerta(assunto: str, corpo: str):
+    """Envia email de alerta se SMTP configurado."""
+    smtp_host = os.getenv("SMTP_HOST")
+    smtp_port = int(os.getenv("SMTP_PORT", "587"))
+    smtp_user = os.getenv("SMTP_USER")
+    smtp_pass = os.getenv("SMTP_PASS")
+    email_to = os.getenv("ALERT_EMAIL_TO")
+    if not all([smtp_host, smtp_user, smtp_pass, email_to]):
+        return
+    try:
+        import smtplib
+        from email.mime.text import MIMEText
+        from email.mime.multipart import MIMEMultipart
+        msg = MIMEMultipart()
+        msg["From"] = smtp_user
+        msg["To"] = email_to
+        msg["Subject"] = assunto
+        msg.attach(MIMEText(corpo, "plain"))
+        with smtplib.SMTP(smtp_host, smtp_port) as server:
+            server.starttls()
+            server.login(smtp_user, smtp_pass)
+            server.send_message(msg)
+    except Exception:
+        pass  # Silencioso: não quebra o fluxo se email falhar
 
 # ──────────────────────────────────────────────────────────────
 # Logs
