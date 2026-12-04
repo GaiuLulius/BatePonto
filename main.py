@@ -149,8 +149,42 @@ def _notificar_falha(nome_ponto: str):
     if systray_icon:
         systray_icon.notify(msg, "Erro — Ponto não registrado")
     platform_utils.mostrar_alerta(msg, titulo="Erro — Ponto não registrado")
-    # Email notification (if configured)
-    _enviar_email_alerta(f"Erro ao bater ponto: {nome_ponto}", msg)
+    # Notificações (se configuradas)
+    _enviar_alerta(f"Erro ao bater ponto: {nome_ponto}", msg)
+
+def _enviar_alerta(assunto: str, corpo: str):
+    """Envia alerta via canais configurados (Telegram, Email, WhatsApp)."""
+    # Telegram
+    tg_token = os.getenv("TELEGRAM_BOT_TOKEN")
+    tg_chat = os.getenv("TELEGRAM_CHAT_ID")
+    if tg_token and tg_chat:
+        try:
+            import requests
+            requests.post(
+                f"https://api.telegram.org/bot{tg_token}/sendMessage",
+                json={"chat_id": tg_chat, "text": f"{assunto}\n\n{corpo}"},
+                timeout=10
+            )
+        except Exception:
+            pass
+    # Email (SMTP)
+    _enviar_email_alerta(assunto, corpo)
+    # WhatsApp via Twilio (opcional)
+    twilio_sid = os.getenv("TWILIO_ACCOUNT_SID")
+    twilio_token = os.getenv("TWILIO_AUTH_TOKEN")
+    twilio_from = os.getenv("TWILIO_FROM")
+    twilio_to = os.getenv("ALERT_WHATSAPP_TO")
+    if all([twilio_sid, twilio_token, twilio_from, twilio_to]):
+        try:
+            from twilio.rest import Client
+            client = Client(twilio_sid, twilio_token)
+            client.messages.create(
+                body=f"{assunto}\n\n{corpo}",
+                from_=twilio_from,
+                to=f"whatsapp:{twilio_to}"
+            )
+        except Exception:
+            pass
 
 def _enviar_email_alerta(assunto: str, corpo: str):
     """Envia email de alerta se SMTP configurado."""
